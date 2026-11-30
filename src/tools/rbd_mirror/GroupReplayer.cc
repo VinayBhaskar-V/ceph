@@ -746,6 +746,11 @@ void GroupReplayer<I>::check_image_replayers_running() {
     for (auto &it : m_image_replayers) {
       if (it.second->is_stopped()) {
         error_code = it.second->get_error_code();
+        if (error_code == -ENOENT) {
+          // or else shutdown sets m_finished = true
+          // and InstanceReplayer removes this GroupReplayer
+          error_code = -EINVAL;
+        }
         error_description = it.second->get_state_description();
         dout(10) << "image replayer stopped for global_id: "
                  << it.second->get_global_image_id() << ", r=" << error_code

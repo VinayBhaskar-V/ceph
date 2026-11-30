@@ -11,6 +11,7 @@
 #include "librbd/mirror/snapshot/Types.h"
 #include "tools/rbd_mirror/Types.h"
 #include "tools/rbd_mirror/group_replayer/Types.h"
+#include <map>
 #include <set>
 #include <string>
 
@@ -165,6 +166,21 @@ private:
  *    |              v   m_refresh_snaps == true? m_refresh_snaps = false                 ╭─╮                             ╭─╮  --+ |
  *    |              + ----------------------------------------------------------------->-╯|╰->------------------------->-╯|╰----> +
  *    |              |                                                                     v                               |       |
+ *    |              v                                                                     |                               |       |
+ *    |       GET_PENDING_DETACH                                                           |                               |       |
+ *    |              |                                                                     |                               |       |
+ *    |              |  no RBD_GROUP_PENDING_DETACH key                                    |                               |       |
+ *    |              + ----------------------------------------------------\               |                               |       |
+ *    |              |                                                     |               |                               |       |
+ *    |              v                                                     |               |                               |       |
+ *    |      DETACH_IMAGES_FROM_GROUP                                      |               |                               |       |
+ *    |              |                                                     |               |                               |       |
+ *    |              v                                                    ╭─╮             ╭─╮                             ╭─╮      |
+ *    |      REMOVE_PENDING_DETACH ------------------------------------->-╯|╰->-----------╯|╰->------------------------->-╯|╰----> +
+ *    |                                                                    v               |                               |       |
+ *    |                                                                    |               |                               |       |
+ *    |              + <---------------------------------------------------+               |                               |       |
+ *    |              |                                                                     |                               |       |
  *    v              v                 true                                               ╭─╮                              v       |
  *    + -----> IS_RENAME_REQUESTED ----------------------------------------------------->-╯|╰->--------------------------> +       |
  *                   |                                                                     |                               |       |
@@ -183,6 +199,7 @@ private:
  *                   v                                                                     |                                       |
  *       LOCAL_GROUP_IMAGE_LIST_BY_ID                                                      |                                       |
  *                   | load error or membership cannot be resolved                         |                                       |
+ *                   |     (images needs to be added)                                      |                                       |
  *                   + -------------------------------------------> HANDLE_REPLAY_COMPLETE |                                       |
  *                   |                                                                     |                                       |
  *                   v                                                                     |                                       |
@@ -194,6 +211,9 @@ private:
  *                   v                                                                     |                                       |
  *        CREATE_MIRROR_GROUP_SNAPSHOT                                                     |                                       |
  *                   | m_retry_validate_snap = true                                        |                                       |
+ *                   v                                                                     |                                       |
+ *            SET_PENDING_DETACH (skip if m_pending_detach_images.empty())                 |                                       |
+ *                   |                                                                     |                                       |
  *                   v                                                                     |                                       |
  *          UPDATE_LOCAL_GROUP_STATE (skip if group state already enabled)                 |                                       |
  *                   |                                                                     |                                       |
@@ -429,6 +449,8 @@ private:
   uint64_t m_last_snapshot_bytes = 0;
 
   bool m_check_creating_snaps = true; // check and identify creating snaps just after restart
+  bool m_check_detach_images = true;
+  bool m_perform_images_detach = false;
   bool m_resync_requested = false;
   bool m_refresh_snaps = false;
 
@@ -436,6 +458,7 @@ private:
   cls::rbd::GroupSnapshot m_pending_remote_snap;
   std::vector<cls::rbd::GroupSnapshot> m_pending_user_snapshots;
   std::vector<cls::rbd::ImageSnapshotSpec> m_pending_local_image_snaps;
+  std::map<cls::rbd::GroupImageSpec, std::string> m_pending_detach_images;
 
   bool is_replay_interrupted(std::unique_lock<ceph::mutex>* locker);
 
@@ -472,6 +495,9 @@ private:
   void handle_load_remote_group_snapshots(int r);
   void check_local_group_snapshots(std::unique_lock<ceph::mutex>* locker);
 
+  void detach_images_from_group();
+  void handle_detach_images_from_group(int r);
+
   void scan_for_unsynced_group_snapshots(std::unique_lock<ceph::mutex>* locker);
 
   void prepare_group_snapshot(std::unique_lock<ceph::mutex>* locker,
@@ -482,7 +508,6 @@ private:
   void handle_create_user_group_snapshots(int r);
   void create_mirror_group_snapshot(std::unique_lock<ceph::mutex>* locker);
   void handle_create_mirror_group_snapshot(int r);
-
   void update_local_group_state(std::unique_lock<ceph::mutex>* locker,
                                 cls::rbd::GroupSnapshot snap);
   void handle_update_local_group_state(int r, cls::rbd::GroupSnapshot snap);
@@ -508,6 +533,17 @@ private:
     Context *on_finish);
   void handle_set_mirror_snapshot_complete(
     int r, const std::string &group_snap_id, Context *on_finish);
+
+  void get_detach_images(std::unique_lock<ceph::mutex>* locker);
+  void handle_get_detach_images(int r);
+  void check_standalone_snaps_sync_on_detach_images(
+    std::unique_lock<ceph::mutex>* locker,
+    const cls::rbd::GroupSnapshot &local_snap, Context *on_finish);
+  int get_detach_image_standalone_snap(
+    const cls::rbd::GroupImageSpec &local_spec,
+    const std::string &global_image_id, uint64_t &remote_snap_id);
+  bool detach_standalone_snap_synced(
+    const cls::rbd::GroupImageSpec& local_spec, uint64_t& remote_snap_id);
 
   void create_user_group_snapshot(
     cls::rbd::GroupSnapshot *snap, Context *on_finish);
@@ -559,7 +595,8 @@ private:
   int prune_user_group_snapshots(std::unique_lock<ceph::mutex>* locker);
   int prune_mirror_group_snapshot(std::unique_lock<ceph::mutex>* locker);
   int prune_group_snapshot(const cls::rbd::GroupSnapshot* snap,
-                           std::unique_lock<ceph::mutex>* locker);
+                           std::unique_lock<ceph::mutex>* locker,
+                           bool is_mirror_snap);
 
   void get_replayers_by_image_id(std::unique_lock<ceph::mutex>* locker);
   bool mirror_snapshot_membership_matches(

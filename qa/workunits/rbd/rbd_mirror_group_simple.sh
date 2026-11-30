@@ -4529,7 +4529,7 @@ test_image_detach_before_image_creation()
   wait_for_group_id_changed "${primary_cluster}" "${pool}/${group0}" "${group_id_before_resync}"
   wait_for_image_present "${primary_cluster}" "${pool}" "${new_image}" deleted "${old_image_id}"
   wait_for_group_snap_sync_complete "${primary_cluster}" "${pool}/${group0}" "${group_snap_id}"
-  test_group_present "${primary_cluster}" "${pool}" "${group0}" 1 2
+  wait_for_test_group_present "${primary_cluster}" "${pool}" "${group0}" 1 2
   get_group_snap_name "${primary_cluster}" "${pool}/${group0}" "${group_snap_id}" group_snap_name
   get_images_from_group_snap_info "${primary_cluster}" "${pool}/${group0}@${group_snap_name}" actual_members
   actual_members=$(tr ' ' '\n' <<< "${actual_members}" | sed '/^$/d' | LC_ALL=C sort)
@@ -5110,7 +5110,11 @@ test_rollback_after_add_image()
   # demote and wait for split-brain to follow
   mirror_group_demote "${secondary_cluster}" "${pool}/${group0}"
   # The two groups still have different snapshot histories.
-  wait_for_group_status_in_pool_dir "${secondary_cluster}" "${pool}"/"${group0}" 'up+error' "${image_count}" 'split-brain'
+  if [ "${scenario}" = 'detach_old_primary' ]; then
+    wait_for_group_status_in_pool_dir "${secondary_cluster}" "${pool}"/"${group0}" 'up+error' "${image_count}" 'split-brain'
+  else
+    wait_for_group_status_in_pool_dir "${secondary_cluster}" "${pool}"/"${group0}" 'up+error' "$((image_count + 1))" 'split-brain'
+  fi
 
   # resync and verify status of mirror group snapshot
   local group_id_before_resync

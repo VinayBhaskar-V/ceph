@@ -271,8 +271,7 @@ private:
 
   void complete_reconcile();
   int update_local_mirror_images(const std::set<std::string>& group_images,
-    std::vector<std::pair<std::string, std::string>>* attached_images,
-    std::vector<std::pair<std::string, std::string>>* detached_images);
+    std::vector<std::pair<std::string, std::string>>* attached_images);
   int create_replayers();
 
   void finish(int r);
