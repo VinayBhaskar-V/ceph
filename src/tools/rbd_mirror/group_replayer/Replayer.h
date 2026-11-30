@@ -11,6 +11,7 @@
 #include "librbd/mirror/snapshot/Types.h"
 #include "tools/rbd_mirror/Types.h"
 #include "tools/rbd_mirror/group_replayer/Types.h"
+#include <map>
 #include <set>
 #include <string>
 
@@ -182,7 +183,8 @@ private:
  *                   |                                                                     |                                       |
  *                   v                                                                     |                                       |
  *       LOCAL_GROUP_IMAGE_LIST_BY_ID                                                      |                                       |
- *                   | load error or membership cannot be resolved                         |                                       |
+ *                   | load error or membership cannot be resolved (images to detach:     |                                       |
+ *                   | see DETACH FROM GROUP PATH, no HANDLE_REPLAY_COMPLETE)              |                                       |
  *                   + -------------------------------------------> HANDLE_REPLAY_COMPLETE |                                       |
  *                   |                                                                     |                                       |
  *                   v                                                                     |                                       |
@@ -334,6 +336,38 @@ private:
  *      link. Every pending or failed image prune is retried by the scheduler.
  *
  *
+ *  DETACH FROM GROUP PATH
+ *  ======================
+ *  The images to detach are saved in the local group header key
+ *  RBD_GROUP_PENDING_DETACH before any of them is touched. The key is removed
+ *  only after DETACH_FROM_GROUP finished with r == 0, so a crash at any point
+ *  makes the next cycle repeat the (idempotent) detach.
+ *
+ *  Normal path (remote snapshot dropped a member that is still in the group):
+ *
+ *   HANDLE_PREPARE_GROUP_SNAPSHOT
+ *              | membership mismatch, images to detach found
+ *              v
+ *      SET_PENDING_DETACH
+ *              |
+ *              v
+ *      DETACH_FROM_GROUP -----------------> SCHEDULE_LOAD_GROUP_SNAPSHOTS
+ *              | r == 0                          (error, key is kept)
+ *              v
+ *      REMOVE_PENDING_DETACH
+ *              |
+ *              v
+ *         LOAD_REPLAYER
+ *
+ *  Restart path (runs right after pruning, before IS_RENAME_REQUESTED):
+ *
+ *      GET_PENDING_DETACH
+ *              | key found                    key not found
+ *              v                                   |
+ *      DETACH_FROM_GROUP --> ...                   v
+ *                                          IS_RENAME_REQUESTED
+ *
+ *
  *  HANDLE_REPLAY_COMPLETE PATH
  *  ===========================
  *
@@ -437,6 +471,11 @@ private:
   std::vector<cls::rbd::GroupSnapshot> m_pending_user_snapshots;
   std::vector<cls::rbd::ImageSnapshotSpec> m_pending_local_image_snaps;
 
+  // Local group images that are not part of the next remote mirror snapshot.
+  // Filled by mirror_snapshot_membership_matches() and persisted in the group
+  // header (RBD_GROUP_PENDING_DETACH) before DetachFromGroup runs.
+  std::map<cls::rbd::GroupImageSpec, std::string> m_pending_detach_images;
+
   bool is_replay_interrupted(std::unique_lock<ceph::mutex>* locker);
 
   void schedule_load_group_snapshots();
@@ -471,6 +510,17 @@ private:
   void load_remote_group_snapshots(std::unique_lock<ceph::mutex>* locker);
   void handle_load_remote_group_snapshots(int r);
   void check_local_group_snapshots(std::unique_lock<ceph::mutex>* locker);
+
+  void get_pending_detach();
+  void handle_get_pending_detach(int r);
+  void set_pending_detach();
+  void handle_set_pending_detach(
+      int r, const std::map<cls::rbd::GroupImageSpec, std::string>& images);
+  void detach_from_group(
+      const std::map<cls::rbd::GroupImageSpec, std::string>& images);
+  void handle_detach_from_group(int r);
+  void remove_pending_detach();
+  void handle_remove_pending_detach(int r);
 
   void scan_for_unsynced_group_snapshots(std::unique_lock<ceph::mutex>* locker);
 

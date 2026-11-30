@@ -5110,7 +5110,7 @@ test_rollback_after_add_image()
   # demote and wait for split-brain to follow
   mirror_group_demote "${secondary_cluster}" "${pool}/${group0}"
   # The two groups still have different snapshot histories.
-  wait_for_group_status_in_pool_dir "${secondary_cluster}" "${pool}"/"${group0}" 'up+error' "${image_count}" 'split-brain'
+  wait_for_group_status_in_pool_dir "${secondary_cluster}" "${pool}"/"${group0}" 'up+error' "$((image_count + 1))" 'split-brain'
 
   # resync and verify status of mirror group snapshot
   local group_id_before_resync

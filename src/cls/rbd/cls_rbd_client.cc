@@ -1591,6 +1591,48 @@ int metadata_get(librados::IoCtx *ioctx, const std::string &oid,
   return 0;
 }
 
+void group_pending_detach_set(
+    librados::ObjectWriteOperation *op,
+    const std::map<cls::rbd::GroupImageSpec, std::string> &images)
+{
+  bufferlist bl;
+  encode(images, bl);
+
+  metadata_set(op, {{RBD_GROUP_PENDING_DETACH, bl}});
+}
+
+void group_pending_detach_get_start(librados::ObjectReadOperation *op)
+{
+  metadata_get_start(op, RBD_GROUP_PENDING_DETACH);
+}
+
+int group_pending_detach_get_finish(
+    bufferlist::const_iterator *it,
+    std::map<cls::rbd::GroupImageSpec, std::string> *images)
+{
+  ceph_assert(images);
+  std::string value;
+  int r = metadata_get_finish(it, &value);
+  if (r < 0) {
+    return r;
+  }
+
+  bufferlist bl;
+  bl.append(value);
+  auto value_it = bl.cbegin();
+  try {
+    decode(*images, value_it);
+  } catch (const ceph::buffer::error &err) {
+    return -EBADMSG;
+  }
+  return 0;
+}
+
+void group_pending_detach_remove(librados::ObjectWriteOperation *op)
+{
+  metadata_remove(op, RBD_GROUP_PENDING_DETACH);
+}
+
 void child_attach(librados::ObjectWriteOperation *op, snapid_t snap_id,
                   const cls::rbd::ChildImageSpec& child_image)
 {

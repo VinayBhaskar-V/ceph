@@ -112,6 +112,10 @@
 
 #define RBD_GROUP_RESYNC "rbd_group_resync"
 
+/* Group header metadata key: images rbd-mirror must still detach from a
+ * non-primary group (encoded map<GroupImageSpec, global_image_id>) */
+#define RBD_GROUP_PENDING_DETACH "rbd_group_pending_detach"
+
 #define RBD_TRASH "rbd_trash"
 
 /**

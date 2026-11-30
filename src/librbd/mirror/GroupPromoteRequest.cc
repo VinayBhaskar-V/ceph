@@ -159,6 +159,7 @@ void GroupPromoteRequest<I>::remove_resync_key() {
 
   librados::ObjectWriteOperation op;
   cls_client::metadata_remove(&op, RBD_GROUP_RESYNC);
+  cls_client::metadata_remove(&op, RBD_GROUP_PENDING_DETACH);
 
   auto aio_comp = create_rados_callback<
     GroupPromoteRequest<I>,

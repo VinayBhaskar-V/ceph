@@ -259,6 +259,17 @@ int metadata_get_finish(ceph::buffer::list::const_iterator *it,
 int metadata_get(librados::IoCtx *ioctx, const std::string &oid,
                  const std::string &key, std::string *v);
 
+// Group header key RBD_GROUP_PENDING_DETACH: local group images
+// (spec -> global image id) that a non-primary group still has to detach.
+void group_pending_detach_set(
+    librados::ObjectWriteOperation *op,
+    const std::map<cls::rbd::GroupImageSpec, std::string> &images);
+void group_pending_detach_get_start(librados::ObjectReadOperation *op);
+int group_pending_detach_get_finish(
+    ceph::buffer::list::const_iterator *it,
+    std::map<cls::rbd::GroupImageSpec, std::string> *images);
+void group_pending_detach_remove(librados::ObjectWriteOperation *op);
+
 void child_attach(librados::ObjectWriteOperation *op, snapid_t snap_id,
                   const cls::rbd::ChildImageSpec& child_image);
 int child_attach(librados::IoCtx *ioctx, const std::string &oid,
