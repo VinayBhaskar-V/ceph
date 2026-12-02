@@ -105,20 +105,28 @@ template <typename I>
 void DetachFromGroup<I>::stop_image_replayer() {
   dout(10) << dendl;
 
-  // Stop the group ImageReplayer first. A standalone replayer must not run
-  // next to it once the image leaves the group.
-  ImageReplayer<I>* image_replayer = nullptr;
+  // Take the group ImageReplayer out of the list first, so the GroupReplayer
+  // image replayer check never sees it while it is stopping. It is stopped
+  // and destroyed here through the saved pointer. A standalone replayer must
+  // not run next to it once the image leaves the group.
+  // The node is spliced, not erased: the ImageReplayer keeps a reference to
+  // the IoCtx stored in the node, so the node must stay alive until the
+  // replayer is destroyed.
+  m_image_replayer = nullptr;
   if (m_image_replayers != nullptr) {
-    for (auto& [_, replayer] : *m_image_replayers) {
-      if (replayer != nullptr &&
-          replayer->get_global_image_id() == m_image.second) {
-        image_replayer = replayer;
+    for (auto it = m_image_replayers->begin(); it != m_image_replayers->end();
+         ++it) {
+      if (it->second != nullptr &&
+          it->second->get_global_image_id() == m_image.second) {
+        m_image_replayer = it->second;
+        m_stopping_replayers.splice(m_stopping_replayers.end(),
+                                    *m_image_replayers, it);
         break;
       }
     }
   }
 
-  if (image_replayer == nullptr) {
+  if (m_image_replayer == nullptr) {
     // Already released by a previous attempt.
     dout(10) << "no image replayer for " << m_image.second << dendl;
     remove_group_image();
@@ -134,24 +142,18 @@ void DetachFromGroup<I>::stop_image_replayer() {
         DetachFromGroup<I>,
         &DetachFromGroup<I>::handle_stop_image_replayer>(this), 0);
   });
-  image_replayer->stop(ctx);
+  m_image_replayer->stop(ctx);
 }
 
 template <typename I>
 void DetachFromGroup<I>::handle_stop_image_replayer(int r) {
   dout(10) << "r=" << r << dendl;
 
-  for (auto it = m_image_replayers->begin(); it != m_image_replayers->end();
-       ++it) {
-    auto image_replayer = it->second;
-    if (image_replayer != nullptr &&
-        image_replayer->get_global_image_id() == m_image.second) {
-      ceph_assert(image_replayer->is_stopped());
-      image_replayer->destroy();
-      m_image_replayers->erase(it);
-      break;
-    }
-  }
+  ceph_assert(m_image_replayer != nullptr);
+  ceph_assert(m_image_replayer->is_stopped());
+  m_image_replayer->destroy();
+  m_image_replayer = nullptr;
+  m_stopping_replayers.clear();
 
   remove_group_image();
 }

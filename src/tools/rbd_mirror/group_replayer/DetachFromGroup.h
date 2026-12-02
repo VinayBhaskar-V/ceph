@@ -83,8 +83,8 @@ private:
    *    |------------------------> NOTIFY_DETACH --> <finish>
    *    |
    *    v
-   * STOP_IMAGE_REPLAYER      (stop the group ImageReplayer, then destroy it
-   *    |                      and erase it from m_image_replayers)
+   * STOP_IMAGE_REPLAYER      (erase the group ImageReplayer from
+   *    |                      m_image_replayers, then stop and destroy it)
    *    |
    *    v
    * REMOVE_GROUP_IMAGE       (skipped if no longer a group member)
@@ -111,6 +111,11 @@ private:
 
   std::deque<std::pair<cls::rbd::GroupImageSpec, std::string>> m_images;
   std::pair<cls::rbd::GroupImageSpec, std::string> m_image;
+  // Replayer of m_image, already removed from m_image_replayers
+  ImageReplayer<ImageCtxT>* m_image_replayer = nullptr;
+  // Owns the list node (IoCtx + replayer) of m_image_replayer. The replayer
+  // holds a reference to the node's IoCtx, so the node must outlive it.
+  ImageReplayers m_stopping_replayers;
 
   bufferlist m_out_bl;
   std::vector<cls::rbd::GroupImageStatus> m_page;

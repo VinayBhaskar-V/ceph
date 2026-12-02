@@ -2184,6 +2184,9 @@ void Replayer<I>::prune_image_snapshot(
     image_replayer->prune_snapshot(spec.snap_id);
     locker->lock();
     return;
+  } else {
+    dout(10) << "no replayer for snapshot " << spec.snap_id
+          << " for image " << spec.image_id << dendl;
   }
 }
 

@@ -545,10 +545,13 @@ void ImageMap<I>::update_entities_modified(const std::string &mirror_uuid,
       peer_it->second.emplace(mirror_uuid, entity.count);
     }
 
-    if (entity.type == MIRROR_ENTITY_TYPE_IMAGE && !mirror_uuid.empty() &&
-        peer_it->second.contains("")) {
-      // Remember the peer's weight, but wait for the local ATTACH or DETACH
-      // notification to change an existing local image's ownership.
+    if (!mirror_uuid.empty() && peer_it->second.contains("")) {
+      // Remember the peer's weight, but wait for the local update to change
+      // the weight of an entity that exists locally. For an image this is its
+      // ATTACH or DETACH notification. For a group a peer count (e.g. 0 after
+      // the primary removed all images) must not replace the local member
+      // count, or a later local update would look like a weight increase and
+      // shuffle (restart) the group replayer.
       continue;
     }
     if (m_policy->modify_entity(global_id, entity.count)) {
