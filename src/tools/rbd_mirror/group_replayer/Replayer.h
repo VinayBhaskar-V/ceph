@@ -557,13 +557,8 @@ private:
       const std::vector<cls::rbd::GroupSnapshot>& prune_creating_snaps);
 
   int prepare_pending_detach_sync_points(
-    const cls::rbd::GroupSnapshot& old_snap,
     std::unique_lock<ceph::mutex>* locker);
-  bool can_detach_pending_image(
-    const cls::rbd::GroupSnapshot* pruning_snap,
-    const std::string& local_image_id) const;
-  bool start_next_pending_detach(
-    const cls::rbd::GroupSnapshot* pruning_snap,
+  bool detach_pending_images(
     std::unique_lock<ceph::mutex>* locker);
   int prune_group_snapshots(std::unique_lock<ceph::mutex>* locker);
   int prune_user_group_snapshots(std::unique_lock<ceph::mutex>* locker);
