@@ -32,10 +32,12 @@ public:
       std::string *local_image_name,
       StateBuilder<ImageCtxT>** state_builder,
       librbd::asio::ContextWQ *work_queue,
+      uint64_t *local_last_snap_id,
       Context *on_finish) {
     return new PrepareLocalImageRequest(io_ctx, global_image_id,
                                         local_image_name, state_builder,
-                                        work_queue, on_finish);
+                                        work_queue, local_last_snap_id,
+                                        on_finish);
   }
 
   PrepareLocalImageRequest(
@@ -44,10 +46,12 @@ public:
       std::string *local_image_name,
       StateBuilder<ImageCtxT>** state_builder,
       librbd::asio::ContextWQ *work_queue,
+      uint64_t *local_last_snap_id,
       Context *on_finish)
     : m_io_ctx(io_ctx), m_global_image_id(global_image_id),
       m_local_image_name(local_image_name), m_state_builder(state_builder),
-      m_work_queue(work_queue), m_on_finish(on_finish) {
+      m_work_queue(work_queue), m_local_last_snap_id(local_last_snap_id),
+      m_on_finish(on_finish) {
   }
 
   void send();
@@ -82,6 +86,7 @@ private:
   std::string *m_local_image_name;
   StateBuilder<ImageCtxT>** m_state_builder;
   librbd::asio::ContextWQ *m_work_queue;
+  uint64_t *m_local_last_snap_id;
   Context *m_on_finish;
 
   bufferlist m_out_bl;

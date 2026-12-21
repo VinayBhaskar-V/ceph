@@ -110,7 +110,7 @@ void PrepareLocalImageRequest<I>::get_mirror_info() {
     &PrepareLocalImageRequest<I>::handle_get_mirror_info>(this);
   auto req = librbd::mirror::GetInfoRequest<I>::create(
     m_io_ctx, m_work_queue, m_local_image_id, &m_mirror_image,
-    &m_promotion_state, &m_primary_mirror_uuid, ctx);
+    &m_promotion_state, &m_primary_mirror_uuid, m_local_last_snap_id, ctx);
   req->send();
 }
 

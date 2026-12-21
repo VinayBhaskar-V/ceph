@@ -63,6 +63,17 @@ bool StateBuilder<I>::is_linked() const {
 }
 
 template <typename I>
+bool StateBuilder<I>::needs_sync() const {
+  if (local_promotion_state == librbd::mirror::PROMOTION_STATE_ORPHAN &&
+      remote_promotion_state == librbd::mirror::PROMOTION_STATE_ORPHAN) {
+    ceph_assert(!local_image_id.empty());
+    ceph_assert(!remote_image_id.empty());
+    return is_linked_impl();
+  }
+  return false;
+}
+
+template <typename I>
 void StateBuilder<I>::close_local_image(Context* on_finish) {
   if (local_image_ctx == nullptr) {
     on_finish->complete(0);

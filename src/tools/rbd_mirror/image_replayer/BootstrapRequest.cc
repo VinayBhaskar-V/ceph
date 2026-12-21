@@ -123,7 +123,7 @@ void BootstrapRequest<I>::prepare_local_image() {
     BootstrapRequest, &BootstrapRequest<I>::handle_prepare_local_image>(this);
   auto req = image_replayer::PrepareLocalImageRequest<I>::create(
     m_local_io_ctx, m_global_image_id, &m_prepare_local_image_name,
-    m_state_builder, m_threads->work_queue, ctx);
+    m_state_builder, m_threads->work_queue, &m_local_last_snap_id, ctx);
   req->send();
 }
 
@@ -161,7 +161,7 @@ void BootstrapRequest<I>::prepare_remote_image() {
   auto req = image_replayer::PrepareRemoteImageRequest<I>::create(
     m_threads, m_local_io_ctx, m_remote_io_ctx, m_global_image_id,
     m_local_mirror_uuid, m_remote_pool_meta, m_cache_manager_handler,
-    m_state_builder, ctx);
+    m_state_builder, &m_remote_last_snap_id, ctx);
   req->send();
 }
 
@@ -214,6 +214,13 @@ void BootstrapRequest<I>::handle_prepare_remote_image(int r) {
       finish(-EREMOTEIO);
       return;
     } else if (!state_builder->is_linked()) {
+      if (state_builder->needs_sync()) {
+        if (m_local_last_snap_id != m_remote_last_snap_id) {
+          dout(10) << "VINAY" << dendl;
+           open_remote_image();
+           return;
+        }
+      }
       dout(10) << "local image is unlinked and remote image is not primary"
                << dendl;
       finish(-EREMOTEIO);

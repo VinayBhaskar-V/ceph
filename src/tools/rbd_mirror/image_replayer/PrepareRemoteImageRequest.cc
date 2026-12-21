@@ -83,7 +83,7 @@ void PrepareRemoteImageRequest<I>::get_mirror_info() {
   auto req = librbd::mirror::GetInfoRequest<I>::create(
     m_remote_io_ctx, m_threads->work_queue, m_remote_image_id,
     &m_mirror_image, &m_promotion_state, &m_primary_mirror_uuid,
-    ctx);
+    m_remote_last_snap_id, ctx);
   req->send();
 }
 

@@ -46,12 +46,13 @@ public:
       const RemotePoolMeta& remote_pool_meta,
       ::journal::CacheManagerHandler *cache_manager_handler,
       StateBuilder<ImageCtxT>** state_builder,
+      uint64_t *remote_last_snap_id,
       Context *on_finish) {
     return new PrepareRemoteImageRequest(threads, local_io_ctx, remote_io_ctx,
                                          global_image_id, local_mirror_uuid,
                                          remote_pool_meta,
                                          cache_manager_handler, state_builder,
-                                         on_finish);
+                                         remote_last_snap_id, on_finish);
   }
 
   PrepareRemoteImageRequest(
@@ -63,6 +64,7 @@ public:
       const RemotePoolMeta& remote_pool_meta,
       ::journal::CacheManagerHandler *cache_manager_handler,
       StateBuilder<ImageCtxT>** state_builder,
+      uint64_t *remote_last_snap_id,
       Context *on_finish)
     : m_threads(threads),
       m_local_io_ctx(local_io_ctx),
@@ -72,6 +74,7 @@ public:
       m_remote_pool_meta(remote_pool_meta),
       m_cache_manager_handler(cache_manager_handler),
       m_state_builder(state_builder),
+      m_remote_last_snap_id(remote_last_snap_id),
       m_on_finish(on_finish) {
   }
 
@@ -112,6 +115,7 @@ private:
   RemotePoolMeta m_remote_pool_meta;
   ::journal::CacheManagerHandler *m_cache_manager_handler;
   StateBuilder<ImageCtxT>** m_state_builder;
+  uint64_t *m_remote_last_snap_id;
   Context *m_on_finish;
 
   bufferlist m_out_bl;

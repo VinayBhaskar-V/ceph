@@ -46,6 +46,7 @@ public:
   bool is_local_primary() const;
   bool is_remote_primary() const;
   bool is_linked() const;
+  bool needs_sync() const;
 
   virtual cls::rbd::MirrorImageMode get_mirror_image_mode() const = 0;
 

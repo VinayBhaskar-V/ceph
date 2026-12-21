@@ -30,10 +30,12 @@ GetInfoRequest<I>::GetInfoRequest(librados::IoCtx& io_ctx,
                                   cls::rbd::MirrorImage *mirror_image,
                                   PromotionState *promotion_state,
                                   std::string* primary_mirror_uuid,
+                                  uint64_t *last_snap_id,
                                   Context *on_finish)
   : m_io_ctx(io_ctx), m_op_work_queue(op_work_queue), m_image_id(image_id),
     m_mirror_image(mirror_image), m_promotion_state(promotion_state),
-    m_primary_mirror_uuid(primary_mirror_uuid), m_on_finish(on_finish),
+    m_primary_mirror_uuid(primary_mirror_uuid), m_last_snap_id(last_snap_id),
+    m_on_finish(on_finish),
     m_cct(reinterpret_cast<CephContext *>(io_ctx.cct())) {
 }
 
@@ -57,7 +59,7 @@ void GetInfoRequest<I>::send() {
 
 template <typename I>
 void GetInfoRequest<I>::get_mirror_image() {
-  ldout(m_cct, 20) << dendl;
+  ldout(m_cct, 20) << "image_id: " << m_image_id << dendl;
 
   librados::ObjectReadOperation op;
   cls_client::mirror_image_get_start(&op, m_image_id);
@@ -259,6 +261,9 @@ void GetInfoRequest<I>::calc_promotion_state(
     const std::map<librados::snap_t, SnapInfo> &snap_info) {
   *m_promotion_state = PROMOTION_STATE_UNKNOWN;
   *m_primary_mirror_uuid = "";
+  if (m_last_snap_id != nullptr) {
+    *m_last_snap_id = 0;
+  }
 
   for (auto it = snap_info.rbegin(); it != snap_info.rend(); it++) {
     auto mirror_ns = std::get_if<cls::rbd::MirrorSnapshotNamespace>(
@@ -274,11 +279,17 @@ void GetInfoRequest<I>::calc_promotion_state(
         *m_primary_mirror_uuid = mirror_ns->primary_mirror_uuid;
         break;
       case cls::rbd::MIRROR_SNAPSHOT_STATE_PRIMARY_DEMOTED:
+        if (m_last_snap_id != nullptr) {
+          *m_last_snap_id = it->first;
+        }
         *m_promotion_state = PROMOTION_STATE_ORPHAN;
         break;
       case cls::rbd::MIRROR_SNAPSHOT_STATE_NON_PRIMARY_DEMOTED:
         if (mirror_ns->complete) {
           *m_promotion_state = PROMOTION_STATE_ORPHAN;
+          if (m_last_snap_id != nullptr) {
+            *m_last_snap_id = mirror_ns->primary_snap_id;
+          }
         } else {
           *m_promotion_state = PROMOTION_STATE_NON_PRIMARY;
         }

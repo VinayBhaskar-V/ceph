@@ -141,6 +141,8 @@ private:
 
   std::string m_local_image_name;
   std::string m_prepare_local_image_name;
+  uint64_t m_local_last_snap_id = 0;
+  uint64_t m_remote_last_snap_id = 0;
 
   bool m_syncing = false;
   ImageSync<ImageCtxT> *m_image_sync = nullptr;

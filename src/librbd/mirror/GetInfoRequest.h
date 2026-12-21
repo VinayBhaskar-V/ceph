@@ -34,7 +34,20 @@ public:
                                 std::string* primary_mirror_uuid,
                                 Context *on_finish) {
     return new GetInfoRequest(io_ctx, op_work_queue, image_id, mirror_image,
-                              promotion_state, primary_mirror_uuid, on_finish);
+                              promotion_state, primary_mirror_uuid, nullptr,
+                              on_finish);
+  }
+  static GetInfoRequest *create(librados::IoCtx &io_ctx,
+                                asio::ContextWQ *op_work_queue,
+                                const std::string &image_id,
+                                cls::rbd::MirrorImage *mirror_image,
+                                PromotionState *promotion_state,
+                                std::string* primary_mirror_uuid,
+                                uint64_t *last_snap_id,
+                                Context *on_finish) {
+    return new GetInfoRequest(io_ctx, op_work_queue, image_id, mirror_image,
+                              promotion_state, primary_mirror_uuid, last_snap_id,
+                              on_finish);
   }
   static GetInfoRequest *create(ImageCtxT &image_ctx,
                                 cls::rbd::MirrorImage *mirror_image,
@@ -49,7 +62,8 @@ public:
                  const std::string &image_id,
                  cls::rbd::MirrorImage *mirror_image,
                  PromotionState *promotion_state,
-                 std::string* primary_mirror_uuid, Context *on_finish);
+                 std::string* primary_mirror_uuid, uint64_t *last_snap_id,
+                 Context *on_finish);
   GetInfoRequest(ImageCtxT &image_ctx, cls::rbd::MirrorImage *mirror_image,
                  PromotionState *promotion_state,
                  std::string* primary_mirror_uuid, Context *on_finish);
@@ -88,6 +102,7 @@ private:
   cls::rbd::MirrorImage *m_mirror_image;
   PromotionState *m_promotion_state;
   std::string* m_primary_mirror_uuid;
+  uint64_t *m_last_snap_id = nullptr;
   Context *m_on_finish;
 
   CephContext *m_cct;
